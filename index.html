@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+  <meta name="description" content="Recylink · Portal de Trazabilidad de Residuos">
+  <meta property="og:title" content="Recylink · Portal de Trazabilidad">
+  <meta property="og:description" content="Portal de seguimiento de trazabilidad conectado a Google Sheets">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>♻️</text></svg>">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Recylink · Portal de Trazabilidad</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --clr:#0F4C81;--clr-l:#EBF5FC;--clr-d:#0A3560;
+  --ok:#039855;--ok-l:#D1FADF;--warn:#F79009;--warn-l:#FEF0C7;
+  --err:#F04438;--err-l:#FEE4E2;--na:#667085;--na-l:#F2F4F7;
+  --g50:#F9FAFB;--g100:#F2F4F7;--g200:#E4E7EC;--g300:#D0D5DD;
+  --g400:#98A2B3;--g500:#667085;--g600:#475467;--g700:#344054;--g800:#1D2939;--g900:#101828;
+  --bd:var(--g200);--tx:var(--g900);--tx2:var(--g600);
+  --radius:8px;--shadow:0 1px 3px rgba(16,24,40,.08),0 1px 2px rgba(16,24,40,.06);
+}
+body{font-family:'Inter',system-ui,sans-serif;font-size:13px;color:var(--tx);background:var(--g100);min-height:100vh}
+
+/* ── LAYOUT ── */
+.wrap{display:flex;height:100vh}
+.side{width:232px;background:#fff;border-right:1px solid var(--bd);flex-shrink:0;display:flex;flex-direction:column;position:sticky;top:0;height:100vh;overflow-y:auto}
+.main{flex:1;padding:24px 28px;overflow-y:auto;min-width:0}
+
+/* ── SIDEBAR ── */
+.sb-head{padding:14px 16px;border-bottom:1px solid var(--bd)}
+.sb-brand{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.sb-brand-icon{width:28px;height:28px;border-radius:7px;background:var(--clr);display:flex;align-items:center;justify-content:center}
+.sb-brand-name{font-size:14px;font-weight:700;color:var(--g900)}
+.sb-brand-sub{font-size:11px;color:var(--g500)}
+.sb-stat{display:flex;align-items:baseline;gap:6px;margin-top:6px}
+.sb-stat-val{font-size:22px;font-weight:700}
+.sb-stat-lbl{font-size:11px;color:var(--g500)}
+.sb-sec{padding:10px 16px 4px;font-size:10px;font-weight:700;color:var(--g400);text-transform:uppercase;letter-spacing:.7px}
+.sb-item{display:flex;align-items:center;gap:9px;padding:7px 16px;cursor:pointer;border-left:3px solid transparent;transition:all .1s}
+.sb-item:hover{background:var(--g50)}
+.sb-item.act{background:var(--clr-l);border-left-color:var(--clr)}
+.sb-item.act .sb-name{color:var(--clr);font-weight:700}
+.sb-dot{width:6px;height:6px;border-radius:50%;background:var(--g300);flex-shrink:0}
+.sb-item.act .sb-dot{background:var(--clr)}
+.sb-name{font-size:12px;font-weight:500;color:var(--g700);flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sb-pct{font-size:11px;font-weight:700;flex-shrink:0}
+.sb-ae{display:flex;align-items:center;gap:9px;padding:8px 16px;cursor:pointer;border-left:3px solid transparent;border-top:1px solid var(--bd);margin-top:6px;transition:all .1s}
+.sb-ae:hover{background:var(--g50)}
+.sb-ae.act{background:var(--clr-l);border-left-color:var(--clr)}
+.sb-ae .sb-name{color:var(--g500)}
+.sb-ae.act .sb-name{color:var(--clr);font-weight:700}
+.sb-divider{height:1px;background:var(--bd);margin:8px 16px}
+.sb-footer{margin-top:auto;padding:12px 16px;border-top:1px solid var(--bd)}
+.sb-footer label{font-size:10px;font-weight:600;color:var(--g500);display:block;margin-bottom:5px;text-transform:uppercase;letter-spacing:.4px}
+.sb-url{width:100%;font-size:10px;padding:6px 9px;border:1.5px solid var(--bd);border-radius:var(--radius);background:var(--g50);font-family:'Courier New',monospace;color:var(--g700);transition:border-color .15s}
+.sb-url:focus{outline:none;border-color:var(--clr);background:#fff}
+.sb-btn{width:100%;margin-top:8px;padding:7px;background:var(--clr);color:#fff;border:none;border-radius:var(--radius);font-size:12px;font-weight:600;cursor:pointer;font-family:inherit;transition:background .12s}
+.sb-btn:hover{background:var(--clr-d)}
+.sb-upd{font-size:10px;color:var(--g400);margin-top:5px}
+
+/* ── KPIs ── */
+.kpi-row{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px}
+.kpi{background:#fff;border:1px solid var(--bd);border-radius:12px;padding:14px 16px;box-shadow:var(--shadow)}
+.kpi.hi{border-color:var(--clr);background:var(--clr-l)}
+.kpi-lbl{font-size:10px;font-weight:700;color:var(--g500);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px;display:flex;align-items:center;justify-content:space-between}
+.kpi-tag{font-size:8px;font-weight:700;padding:2px 6px;border-radius:4px;background:var(--clr);color:#fff;letter-spacing:.3px}
+.kpi-val{font-size:26px;font-weight:700;line-height:1}
+.kpi-sub{font-size:10px;color:var(--g400);margin-top:4px;line-height:1.4}
+.kpi-dw{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:4px}
+
+/* ── TABS ── */
+.tabs{display:flex;border-bottom:1.5px solid var(--bd);margin-bottom:18px;gap:0}
+.tab{padding:8px 16px;font-size:13px;font-weight:600;color:var(--g500);cursor:pointer;border-bottom:2.5px solid transparent;margin-bottom:-1.5px;transition:all .1s;display:flex;align-items:center;gap:5px}
+.tab:hover{color:var(--clr)}
+.tab.act{color:var(--clr);border-bottom-color:var(--clr)}
+.tab-badge{background:var(--g100);color:var(--g600);padding:1px 7px;border-radius:999px;font-size:10px;font-weight:700}
+.tab.act .tab-badge{background:var(--clr-l);color:var(--clr)}
+
+/* ── CARDS ── */
+.card{background:#fff;border:1px solid var(--bd);border-radius:12px;overflow:hidden;margin-bottom:14px;box-shadow:var(--shadow)}
+.card-hdr{padding:12px 18px;border-bottom:1px solid var(--bd);display:flex;align-items:center;justify-content:space-between}
+.card-title{font-size:13px;font-weight:700;color:var(--g900)}
+.card-sub{font-size:11px;color:var(--g500);margin-top:2px}
+
+/* ── TABLA ── */
+table{width:100%;border-collapse:collapse}
+th{padding:8px 12px;font-size:10px;font-weight:700;color:var(--g500);text-align:left;border-bottom:1px solid var(--bd);background:var(--g50);text-transform:uppercase;letter-spacing:.4px;white-space:nowrap}
+th.tc{text-align:center}
+td{padding:9px 12px;font-size:12px;border-bottom:1px solid var(--g100);vertical-align:middle}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:var(--g50)}
+
+/* ── BADGES ── */
+.b{display:inline-flex;align-items:center;gap:3px;padding:2px 9px;border-radius:999px;font-size:10px;font-weight:700;white-space:nowrap}
+.bok{background:var(--ok-l);color:var(--ok)}
+.berr{background:var(--err-l);color:var(--err)}
+.bwrn{background:var(--warn-l);color:#92400E}
+.bna{background:var(--na-l);color:var(--na)}
+
+/* ── BARRA PROGRESO ── */
+.bw{display:flex;align-items:center;gap:8px}
+.bg2{height:8px;border-radius:999px;background:var(--g100);overflow:hidden}
+.bf{height:100%;border-radius:999px;transition:width .4s}
+.bpct{font-size:12px;font-weight:700;min-width:38px;text-align:right}
+
+/* ── DOC CELL ── */
+.dok{color:var(--ok);font-weight:700}
+.der{color:var(--err);font-weight:700}
+.dpt{color:#92400E;font-weight:700}
+.dna{color:var(--g300)}
+
+/* ── SETUP PANEL ── */
+.setup{max-width:500px;margin:32px auto;padding:28px;background:#fff;border-radius:14px;border:1px solid var(--bd);box-shadow:var(--shadow)}
+.setup h3{font-size:16px;font-weight:700;margin-bottom:6px}
+.setup p{font-size:12px;color:var(--g600);line-height:1.7;margin-bottom:14px}
+.steps{background:var(--g50);border:1px solid var(--bd);border-radius:10px;padding:16px 18px;margin-bottom:16px}
+.steps p{font-size:11px;color:var(--g700);margin-bottom:7px;line-height:1.7}
+.steps p:last-child{margin-bottom:0}
+.steps strong{font-weight:700;color:var(--g900)}
+.steps code{font-family:'Courier New',monospace;font-size:10px;background:var(--g200);padding:1px 5px;border-radius:4px}
+.inp{width:100%;padding:9px 12px;border:1.5px solid var(--bd);border-radius:var(--radius);font-size:12px;font-family:inherit;margin-bottom:10px;transition:border-color .15s}
+.inp:focus{outline:none;border-color:var(--clr)}
+.btn-p{padding:9px 22px;background:var(--clr);color:#fff;border:none;border-radius:var(--radius);font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;transition:background .12s}
+.btn-p:hover{background:var(--clr-d)}
+.demo-link{color:var(--clr);text-decoration:none;font-size:11px;font-weight:600}
+.demo-link:hover{text-decoration:underline}
+
+/* ── LOADING ── */
+.loading{display:flex;flex-direction:column;align-items:center;justify-content:center;height:300px;gap:14px;color:var(--g400)}
+.sp{width:26px;height:26px;border:2.5px solid var(--g200);border-top-color:var(--clr);border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.loading p{font-size:12px;color:var(--g400)}
+
+/* ── MISCELÁNEA ── */
+.empty{padding:48px;text-align:center;color:var(--g400);font-size:12px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;padding:9px 16px;border-top:1px solid var(--bd);background:var(--g50);font-size:10px;color:var(--g500)}
+.pend{padding:8px 16px;background:var(--warn-l);font-size:11px;color:#92400E;font-weight:600;border-top:1px solid var(--bd)}
+.prog-wrap{display:flex;align-items:center;gap:8px}
+.prog-bg{height:8px;border-radius:999px;background:var(--g100);overflow:hidden}
+.prog-fill{height:100%;border-radius:999px}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <!-- SIDEBAR -->
+  <div class="side">
+    <div class="sb-head">
+      <div class="sb-brand">
+        <div class="sb-brand-icon">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/></svg>
+        </div>
+        <div>
+          <div class="sb-brand-name" id="sbNombre">Recylink</div>
+          <div class="sb-brand-sub">Portal de Trazabilidad</div>
+        </div>
+      </div>
+      <div class="sb-stat">
+        <span class="sb-stat-val" id="sbProm" style="color:var(--g300)">—%</span>
+        <span class="sb-stat-lbl" id="sbMes">Selecciona mes</span>
+      </div>
+    </div>
+
+    <div class="sb-sec">Sucursales</div>
+    <div id="sbList">
+      <div style="padding:10px 16px;font-size:11px;color:var(--g400)">Conecta tu Google Sheet →</div>
+    </div>
+
+    <div class="sb-footer">
+      <label>URL del Apps Script</label>
+      <input class="sb-url" id="cfgUrl" placeholder="https://script.google.com/macros/s/..." oninput="saveUrl(this.value)">
+      <button class="sb-btn" onclick="conectar()">↺ Actualizar datos</button>
+      <div class="sb-upd" id="lastUpd"></div>
+    </div>
+  </div>
+
+  <!-- MAIN -->
+  <div class="main" id="main">
+    <div class="setup">
+      <h3>Conecta tu Google Sheet</h3>
+      <p>El portal se alimenta de tu Google Sheet en tiempo real. Configúralo una vez y listo.</p>
+      <div class="steps">
+        <p>1. Sube <code>Recylink_Trazabilidad_GENERICO.xlsx</code> a Google Drive<br>
+           → clic derecho → <strong>Abrir con Google Sheets</strong></p>
+        <p>2. <strong>Extensiones → Apps Script</strong> → pega el contenido de <code>Recylink_AppsScript_GENERICO.js</code></p>
+        <p>3. <strong>Implementar → Nueva implementación</strong><br>
+           Tipo: Aplicación web · Ejecutar como: Yo · Acceso: <strong>Cualquier persona</strong></p>
+        <p>4. Copia la URL generada y pégala abajo ↓</p>
+      </div>
+      <input class="inp" id="urlInput" placeholder="https://script.google.com/macros/s/AKfy...">
+      <button class="btn-p" onclick="conectar()">Conectar</button>
+      <p style="margin-top:12px"><a href="#" class="demo-link" onclick="cargarDemo();return false">Ver demo con datos de ejemplo →</a></p>
+    </div>
+  </div>
+</div>
+
+<script>
+// ══════════════════════════════════════════════════════════════
+// RECYLINK · PORTAL DE TRAZABILIDAD
+// Versión genérica — conecta a cualquier empresa via Google Sheets
+// ══════════════════════════════════════════════════════════════
+const MESES = ["Enero","Febrero","Marzo","Abril","Mayo","Junio",
+               "Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
+const DOCS = ["Cert. tratamiento","Factura","Cert. declaración",
+              "Ingreso/Costo","Transportista","Disposición final"];
+
+let S = {
+  mes:    localStorage.getItem('rl_mes') || "Enero",
+  empId:  localStorage.getItem('rl_emp') || null,
+  url:    localStorage.getItem('rl_url') || '',
+  vista:  'mensual',
+  global: false,
+  data:   null,
+  emps:   [],
+};
+
+document.getElementById('cfgUrl').value = S.url;
+
+function saveUrl(v){ S.url=v; localStorage.setItem('rl_url',v); }
+function saveMes(m){ S.mes=m; localStorage.setItem('rl_mes',m); }
+function saveEmp(id){ S.empId=id; localStorage.setItem('rl_emp',id); }
+
+// ── Utilidades ───────────────────────────────────────────────
+function clrP(p){ return p===null?'var(--g300)':p>=80?'var(--ok)':p>=40?'var(--warn)':'var(--err)'; }
+function esFut(m){ return MESES.indexOf(m)>=MESES.indexOf("Mayo"); }
+
+function donut(p,color,sz=38){
+  if(!p)p=0;
+  const r=13,cx=18,cy=18,c=2*Math.PI*r,d=p/100*c;
+  return `<svg width="${sz}" height="${sz}" viewBox="0 0 36 36" style="transform:rotate(-90deg);flex-shrink:0">
+    <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="var(--g100)" stroke-width="4.5"/>
+    <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${color}" stroke-width="4.5"
+      stroke-dasharray="${d.toFixed(1)} ${(c-d).toFixed(1)}" stroke-linecap="round"/>
+  </svg>`;
+}
+
+function barHtml(p,w,maxW=110){
+  if(p===null)return`<span style="font-size:11px;color:var(--g400)">—</span>`;
+  return`<div class="bw"><div class="bg2" style="width:${maxW}px;flex:none"><div class="bf" style="width:${w}%;background:${clrP(p)}"></div></div><span class="bpct" style="color:${clrP(p)}">${p}%</span></div>`;
+}
+
+function docCell(v,imp){
+  if(v===null||v===undefined)return`<span class="dna">—</span>`;
+  const n=Number(v)||0;
+  if(n===0)return`<span class="der">✗</span>`;
+  if(n>=imp)return`<span class="dok">✓</span>`;
+  return`<span class="dpt">${n}/${imp}</span>`;
+}
+
+function chip(p,meta){
+  if(p===null)return`<span class="b bna">Sin dato</span>`;
+  if(meta&&p>=meta)return`<span class="b bok">✓ Sobre meta</span>`;
+  if(meta&&p>=meta*.7)return`<span class="b bwrn">↗ Cerca</span>`;
+  return`<span class="b berr">↘ Bajo meta</span>`;
+}
+
+// ── Procesar datos del Apps Script ────────────────────────────
+function procesar(raw){
+  const cfg  = raw.config    || [];
+  const docs = raw.docs      || [];
+  const val  = raw.val       || [];
+  const cse  = raw.cse       || [];
+  const objs = raw.objetivos || [];
+
+  // Color de empresa
+  if(cfg[0]?.color){
+    const hex=cfg[0].color;
+    document.documentElement.style.setProperty('--clr', hex);
+    document.documentElement.style.setProperty('--clr-l', hexLight(hex));
+    document.documentElement.style.setProperty('--clr-d', hexDark(hex));
+  }
+  document.getElementById('sbNombre').textContent = raw.sheet_name || 'Mi empresa';
+
+  return cfg.filter(c=>c.activa!==false).map(c=>{
+    const res = docs.filter(d=>d.empresa_id===c.id&&d.mes===S.mes&&d.importaciones>0)
+      .map(d=>({
+        nombre:d.residuo, codigo:d.codigo, imp:d.importaciones||1,
+        docs:{"Cert. tratamiento":d.cert_trat,"Factura":d.factura,
+              "Cert. declaración":d.cert_decl,"Ingreso/Costo":d.ingcosto,
+              "Transportista":d.transportista,"Disposición final":d.disp_final},
+        pendiente:d.pendiente
+      }));
+    const valR = (val.find(v=>v.empresa_id===c.id&&v.tipo==='% Real' )||{meses:{}}).meses;
+    const valM = (val.find(v=>v.empresa_id===c.id&&v.tipo==='Meta %' )||{meses:{}}).meses;
+    const mk = k=>(cse.find(x=>x.empresa_id===c.id&&x.accion===k)||{meses:{}}).meses;
+    return {
+      id:c.id, sucursal:c.sucursal, color:c.color, metaVal:c.metaVal,
+      residuos:res, valReal:valR, valMeta:valM,
+      cse:{correo:mk('Correo seguimiento'),reunion:mk('Reunión seguimiento'),encuesta:mk('Encuesta seguimiento')},
+      objetivos:objs.filter(o=>o.empresa_id===c.id),
+    };
+  });
+}
+
+function hexLight(h){
+  const r=parseInt(h.slice(1,3),16),g=parseInt(h.slice(3,5),16),b=parseInt(h.slice(5,7),16);
+  return `rgb(${Math.round(r+(255-r)*.88)},${Math.round(g+(255-g)*.88)},${Math.round(b+(255-b)*.88)})`;
+}
+function hexDark(h){
+  const r=parseInt(h.slice(1,3),16),g=parseInt(h.slice(3,5),16),b=parseInt(h.slice(5,7),16);
+  return `rgb(${Math.round(r*.8)},${Math.round(g*.8)},${Math.round(b*.8)})`;
+}
+
+// ── % helpers ─────────────────────────────────────────────────
+function pctEmp(emp){
+  if(!emp.residuos.length)return null;
+  let ok=0,tot=0;
+  emp.residuos.forEach(r=>DOCS.forEach(d=>{
+    const v=r.docs[d]; if(v===null||v===undefined)return;
+    tot+=r.imp; ok+=Math.min(Number(v)||0,r.imp);
+  }));
+  return tot===0?null:Math.round(ok/tot*100);
+}
+function pctRes(r){
+  let ok=0,tot=0;
+  DOCS.forEach(d=>{const v=r.docs[d];if(v===null||v===undefined)return;tot+=r.imp;ok+=Math.min(Number(v)||0,r.imp);});
+  return tot===0?null:Math.round(ok/tot*100);
+}
+function valAcum(emp){
+  const v=MESES.filter(m=>!esFut(m)).map(m=>emp.valReal[m]).filter(x=>x!==null&&x!==undefined);
+  return v.length?Math.round(v.reduce((a,b)=>a+b,0)/v.length*10)/10:null;
+}
+
+// ── SIDEBAR ───────────────────────────────────────────────────
+function renderSb(){
+  const emps=S.emps;
+  if(!emps.length){ document.getElementById('sbList').innerHTML='<div style="padding:10px 16px;font-size:11px;color:var(--g400)">Conecta tu Google Sheet →</div>'; return; }
+
+  const pcts=emps.map(e=>pctEmp(e)).filter(p=>p!==null);
+  const prom=pcts.length?Math.round(pcts.reduce((a,b)=>a+b,0)/pcts.length):null;
+  const sbP=document.getElementById('sbProm');
+  sbP.textContent=(prom===null?'—':prom+'%');
+  sbP.style.color=clrP(prom);
+  document.getElementById('sbMes').textContent=S.mes+' 2026';
+
+  const items=emps.map(e=>{
+    const p=pctEmp(e),act=e.id===S.empId&&!S.global;
+    return`<div class="sb-item ${act?'act':''}" onclick="selSuc('${e.id}')">
+      <div class="sb-dot"></div>
+      <span class="sb-name">${e.sucursal}</span>
+      <span class="sb-pct" style="color:${clrP(p)}">${p===null?'—':p+'%'}</span>
+    </div>`;
+  }).join('');
+
+  document.getElementById('sbList').innerHTML = items +
+    `<div class="sb-ae ${S.global?'act':''}" onclick="selAE()">
+      <svg width="13" height="13" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="1" width="4" height="4"/><rect x="7" y="1" width="4" height="4"/><rect x="1" y="7" width="4" height="4"/><rect x="7" y="7" width="4" height="4"/></svg>
+      <span class="sb-name">Análisis empresa</span>
+    </div>`;
+}
+
+// ── RENDER MAIN ───────────────────────────────────────────────
+function renderMain(){
+  if(S.global){renderAE();return;}
+  const emp=S.emps.find(e=>e.id===S.empId);
+  if(!emp){document.getElementById('main').innerHTML='<div class="empty">Selecciona una sucursal.</div>';return;}
+
+  const pM=pctEmp(emp), pV=emp.valReal[S.mes]??null;
+  const meta=emp.valMeta[S.mes]??emp.metaVal??null;
+  const cseOk=['correo','reunion','encuesta'].filter(k=>emp.cse[k][S.mes]===true).length;
+  const mOpts=MESES.map(m=>`<option value="${m}" ${m===S.mes?'selected':''}>${m}</option>`).join('');
+
+  const kpis=`<div class="kpi-row">
+    <div class="kpi hi"><div class="kpi-lbl">Docs cargados <span class="kpi-tag">MES</span></div>
+      <div class="kpi-dw"><div><div class="kpi-val" style="color:${clrP(pM)}">${pM===null?'—':pM+'%'}</div>
+      <div class="kpi-sub">${S.mes} · ${emp.residuos.length} residuos</div></div>${donut(pM,clrP(pM))}</div></div>
+    <div class="kpi hi"><div class="kpi-lbl">Valorización <span class="kpi-tag">MES</span></div>
+      <div class="kpi-dw"><div><div class="kpi-val" style="color:${clrP(pV)}">${pV===null?'—':pV+'%'}</div>
+      <div class="kpi-sub">${meta!==null?'Meta: '+meta+'%':'Sin meta definida'}</div></div>${donut(pV,clrP(pV))}</div></div>
+    <div class="kpi"><div class="kpi-lbl">Residuos importados</div>
+      <div class="kpi-val" style="color:${emp.residuos.length?'var(--ok)':'var(--g400)'}">${emp.residuos.length}</div>
+      <div class="kpi-sub">${emp.residuos.slice(0,3).map(r=>r.nombre).join(' · ')||'Sin importaciones'}</div></div>
+    <div class="kpi"><div class="kpi-lbl">Seguimiento CSE</div>
+      <div class="kpi-val" style="color:${clrP(Math.round(cseOk/3*100))}">${Math.round(cseOk/3*100)}%</div>
+      <div class="kpi-sub">correo · reunión · encuesta</div></div>
+  </div>`;
+
+  const tabs=['mensual','valorización','objetivos','cse'].map(t=>`
+    <div class="tab ${S.vista===t?'act':''}" onclick="setV('${t}')">
+      ${{'mensual':'📋 Mensual','valorización':'♻️ Valorización','objetivos':'🎯 Objetivos','cse':'👥 CSE'}[t]}
+    </div>`).join('');
+
+  let vistaH='';
+  if(S.vista==='mensual')         vistaH=renderMensual(emp);
+  else if(S.vista==='valorización') vistaH=renderVal(emp);
+  else if(S.vista==='objetivos')    vistaH=renderObj(emp);
+  else                               vistaH=renderCSE(emp);
+
+  document.getElementById('main').innerHTML=`
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:18px">
+      <div>
+        <div style="font-size:16px;font-weight:700;color:var(--g900)">${emp.sucursal}</div>
+        <div style="font-size:11px;color:var(--g500)">${S.mes} 2026</div>
+      </div>
+      <select onchange="setMes(this.value)" style="font-size:12px;padding:6px 12px;border:1.5px solid var(--bd);border-radius:var(--radius);background:#fff;font-family:inherit;cursor:pointer">${mOpts}</select>
+    </div>
+    ${kpis}
+    <div class="tabs">${tabs}</div>
+    ${vistaH}`;
+}
+
+// ── MENSUAL ───────────────────────────────────────────────────
+function renderMensual(emp){
+  if(!emp.residuos.length)return`<div class="card"><div class="empty">Sin importaciones registradas en ${S.mes}.</div></div>`;
+  const pM=pctEmp(emp);
+  const rows=emp.residuos.map((r,i)=>{
+    const pR=pctRes(r),bg=i%2===0?'':'background:var(--g50)';
+    const dCells=DOCS.map(d=>`<td class="tc">${docCell(r.docs[d],r.imp)}</td>`).join('');
+    const pend=r.pendiente?`<tr><td colspan="${DOCS.length+3}" style="padding:4px 12px 8px;font-size:10px;color:#92400E">📝 ${r.pendiente}</td></tr>`:'';
+    return`<tr style="${bg}">
+      <td><strong>${r.nombre}</strong>${r.codigo?`<br><span style="font-size:9px;color:var(--g400);font-weight:600">${r.codigo}</span>`:''}</td>
+      <td style="text-align:center;font-size:16px;font-weight:700;color:var(--g800)">${r.imp}</td>
+      ${dCells}
+      <td style="text-align:center;background:var(--g50);border-left:1px solid var(--g200)">
+        ${pR===null?`<span style="color:var(--g300)">—</span>`:`<div style="display:flex;flex-direction:column;align-items:center;gap:3px">
+          <span style="font-size:14px;font-weight:700;color:${clrP(pR)}">${pR}%</span>
+          <div style="width:34px;height:4px;background:var(--g200);border-radius:999px;overflow:hidden">
+            <div style="height:100%;width:${pR}%;background:${clrP(pR)};border-radius:999px"></div>
+          </div></div>`}
+      </td>
+    </tr>${pend}`;
+  }).join('');
+  return`<div class="card" style="overflow-x:auto">
+    <div class="card-hdr">
+      <div><div class="card-title">Trazabilidad documental · ${S.mes}</div>
+      <div class="card-sub">${emp.residuos.length} residuo(s) importado(s)</div></div>
+      <div class="prog-wrap">
+        <div class="prog-bg" style="width:110px"><div class="prog-fill" style="width:${pM||0}%;background:${clrP(pM)}"></div></div>
+        <span style="font-size:13px;font-weight:700;color:${clrP(pM)}">${pM===null?'—':pM+'%'}</span>
+      </div>
+    </div>
+    <table style="min-width:640px">
+      <thead><tr>
+        <th>Residuo</th><th class="tc">Imp.</th>
+        ${DOCS.map(d=>`<th class="tc" style="font-size:9px">${d}</th>`).join('')}
+        <th class="tc" style="background:var(--g100);border-left:1px solid var(--g200)">% Carga</th>
+      </tr></thead>
+      <tbody>${rows}</tbody>
+    </table>
+    <div class="legend">
+      <span><span class="dok">✓</span> Completo</span>
+      <span><span class="der">✗</span> Falta</span>
+      <span><span class="dpt">2/3</span> Parcial</span>
+      <span><span class="dna">—</span> No aplica</span>
+    </div>
+  </div>`;
+}
+
+// ── VALORIZACIÓN ──────────────────────────────────────────────
+function renderVal(emp){
+  const rows=MESES.map((m,i)=>{
+    const fut=esFut(m),pct=fut?null:(emp.valReal[m]??null);
+    const mt=emp.valMeta[m]??emp.metaVal??null;
+    const col=pct===null?'var(--g300)':mt?clrP(Math.min(Math.round(pct/mt*100),100)):clrP(pct);
+    const bW=pct===null?0:mt?Math.min(pct/mt*100,100):Math.min(pct,100);
+    const bg=m===S.mes?'background:var(--clr-l)':i%2===0?'':'background:var(--g50)';
+    return`<tr style="${bg}">
+      <td style="font-weight:${m===S.mes?700:500};color:${m===S.mes?'var(--clr)':'inherit'}">${m}</td>
+      <td style="text-align:center;font-weight:700;color:var(--g600)">${mt!==null?mt+'%':'—'}</td>
+      <td style="text-align:center;font-size:16px;font-weight:700;color:${col}">${fut?'<span style="color:var(--g300)">·</span>':pct===null?'—':pct+'%'}</td>
+      <td style="min-width:140px">${fut?`<span style="font-size:11px;color:var(--g300)">Mes futuro</span>`:pct===null?'':
+        `<div class="bw"><div class="bg2" style="flex:1"><div class="bf" style="width:${bW}%;background:${col}"></div></div></div>`}</td>
+      <td>${fut?'':chip(pct,mt)}</td>
+    </tr>`;
+  }).join('');
+  return`<div class="card"><div class="card-hdr"><div>
+    <div class="card-title">Valorización mensual · ${emp.sucursal}</div>
+    <div class="card-sub">Meta editable en Google Sheet · % Real desde la plataforma Recylink</div>
+  </div></div>
+  <table><thead><tr><th>Mes</th><th class="tc">Meta</th><th class="tc">% Real</th><th>Avance vs meta</th><th>Estado</th></tr></thead>
+  <tbody>${rows}</tbody></table></div>`;
+}
+
+// ── OBJETIVOS ─────────────────────────────────────────────────
+function renderObj(emp){
+  if(!emp.objetivos.length)return`<div class="empty">Sin objetivos definidos. Agrégarlos en la hoja 🎯 Objetivos del Sheet.</div>`;
+  const rows=emp.objetivos.map((o,i)=>{
+    const bg=i%2===0?'':'background:var(--g50)';
+    const esTraz=/trazabilidad/i.test(o.objetivo);
+    const av=esTraz?pctEmp(emp):o.avance??0;
+    const mt=o.meta??100;
+    const bW=Math.min((av/mt)*100,100);
+    return`<tr style="${bg}">
+      <td style="font-weight:500">${o.objetivo}</td>
+      <td style="text-align:center;font-weight:700;color:var(--g600)">${mt!==null?mt+'%':'—'}</td>
+      <td style="min-width:160px"><div class="bw"><div class="bg2" style="flex:1"><div class="bf" style="width:${bW}%;background:${clrP(av)}"></div></div><span class="bpct" style="color:${clrP(av)}">${av??0}%</span></div></td>
+      <td style="text-align:center">${(av??0)>=mt?'<span class="b bok">✓ Cumplido</span>':'<span class="b berr">✗ Pendiente</span>'}</td>
+    </tr>`;
+  }).join('');
+  return`<div class="card"><div class="card-hdr"><div class="card-title">Objetivos · ${emp.sucursal}</div></div>
+  <table><thead><tr><th>Objetivo</th><th class="tc">Meta</th><th>Avance</th><th class="tc">Estado</th></tr></thead>
+  <tbody>${rows}</tbody></table></div>`;
+}
+
+// ── CSE ───────────────────────────────────────────────────────
+function renderCSE(emp){
+  const ks=[{k:'correo',l:'Correo'},{k:'reunion',l:'Reunión'},{k:'encuesta',l:'Encuesta'}];
+  const rows=MESES.map((m,i)=>{
+    const fut=esFut(m),bg=m===S.mes?'background:var(--clr-l)':i%2===0?'':'background:var(--g50)';
+    const cells=ks.map(({k})=>{
+      if(fut)return`<td class="tc" style="color:var(--g300)">·</td>`;
+      const v=emp.cse[k][m];
+      return`<td class="tc">${v===true?'<span class="dok">✓</span>':v===false?'<span class="der">✗</span>':'<span class="dna">—</span>'}</td>`;
+    }).join('');
+    return`<tr style="${bg}"><td style="font-weight:${m===S.mes?700:500}">${m}</td>${cells}</tr>`;
+  }).join('');
+  return`<div class="card"><div class="card-hdr"><div class="card-title">Seguimiento CSE · ${emp.sucursal}</div></div>
+  <table><thead><tr><th>Mes</th>${ks.map(k=>`<th class="tc">${k.l}</th>`).join('')}</tr></thead>
+  <tbody>${rows}</tbody></table></div>`;
+}
+
+// ── ANÁLISIS EMPRESA ──────────────────────────────────────────
+function renderAE(){
+  const emps=S.emps;
+  const imp=emps.filter(e=>e.residuos.length>0).length;
+  const pctI=emps.length?Math.round(imp/emps.length*100):0;
+  const vA=emps.map(e=>e.valReal[S.mes]).filter(v=>v!==null&&v!==undefined);
+  const pV=vA.length?Math.round(vA.reduce((a,b)=>a+b,0)/vA.length*10)/10:null;
+  const acums=emps.map(e=>valAcum(e)).filter(v=>v!==null);
+  const pAc=acums.length?Math.round(acums.reduce((a,b)=>a+b,0)/acums.length*10)/10:null;
+  const mOpts=MESES.map(m=>`<option value="${m}" ${m===S.mes?'selected':''}>${m}</option>`).join('');
+
+  const impRows=emps.map((e,i)=>{
+    const pd=pctEmp(e),bg=i%2===0?'':'background:var(--g50)';
+    return`<tr style="${bg};cursor:pointer" onclick="selSuc('${e.id}')">
+      <td style="font-weight:600">${e.sucursal}</td>
+      <td class="tc">${e.residuos.length>0?'<span class="b bok">✓ Importó</span>':'<span class="b berr">✗ No importó</span>'}</td>
+      <td>${pd===null?`<span style="font-size:11px;color:var(--g400)">${e.residuos.length?'Sin docs':'—'}</span>`:
+        `<div class="bw"><div class="bg2" style="flex:1"><div class="bf" style="width:${pd}%;background:${clrP(pd)}"></div></div><span class="bpct" style="color:${clrP(pd)}">${pd}%</span></div>`}</td>
+      <td class="tc" style="font-size:13px;font-weight:700;color:${e.residuos.length?'var(--g800)':'var(--g300)'}">${e.residuos.length||'—'}</td>
+    </tr>`;
+  }).join('');
+
+  const valRows=emps.map((e,i)=>{
+    const pM=e.valReal[S.mes]??null,mt=e.valMeta[S.mes]??e.metaVal??null;
+    const ac=valAcum(e),av=pM!==null&&mt?Math.min(Math.round(pM/mt*100),100):null;
+    const bg=i%2===0?'':'background:var(--g50)';
+    return`<tr style="${bg};cursor:pointer" onclick="selSuc('${e.id}');setV('valorización')">
+      <td style="font-weight:600">${e.sucursal}</td>
+      <td class="tc" style="font-weight:700;color:var(--g600)">${mt!==null?mt+'%':'—'}</td>
+      <td class="tc" style="font-size:16px;font-weight:700;color:${pM===null?'var(--g300)':clrP(pM)}">${pM===null?'—':pM+'%'}</td>
+      <td>${barHtml(av,av||0,90)}</td>
+      <td>${barHtml(ac,Math.min(ac||0,100),90)}</td>
+      <td>${chip(pM,mt)}</td>
+    </tr>`;
+  }).join('');
+
+  document.getElementById('main').innerHTML=`
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:18px">
+      <div>
+        <div style="font-size:16px;font-weight:700">Análisis empresa · Todas las sucursales</div>
+        <div style="font-size:11px;color:var(--g500)">${emps.length} sucursales · ${S.mes} 2026</div>
+      </div>
+      <select onchange="setMes(this.value)" style="font-size:12px;padding:6px 12px;border:1.5px solid var(--bd);border-radius:var(--radius);background:#fff;font-family:inherit">${mOpts}</select>
+    </div>
+    <div class="kpi-row">
+      <div class="kpi hi"><div class="kpi-lbl">Importaciones · ${S.mes} <span class="kpi-tag">EMPRESA</span></div>
+        <div class="kpi-dw"><div><div class="kpi-val" style="color:${clrP(pctI)}">${pctI}%</div><div class="kpi-sub">${imp} de ${emps.length} importaron</div></div>${donut(pctI,clrP(pctI))}</div></div>
+      <div class="kpi"><div class="kpi-lbl">Sin importaciones</div>
+        <div class="kpi-val" style="color:${(emps.length-imp)?'var(--err)':'var(--ok)'}">${emps.length-imp}</div>
+        <div class="kpi-sub">de ${emps.length} sucursales</div></div>
+      <div class="kpi hi"><div class="kpi-lbl">Valorización · ${S.mes} <span class="kpi-tag">EMPRESA</span></div>
+        <div class="kpi-dw"><div><div class="kpi-val" style="color:${clrP(pV)}">${pV===null?'—':pV+'%'}</div><div class="kpi-sub">promedio ${vA.length} sucursales</div></div>${donut(pV,clrP(pV))}</div></div>
+      <div class="kpi"><div class="kpi-lbl">Val. acumulada 2026</div>
+        <div class="kpi-val" style="color:${clrP(pAc)}">${pAc===null?'—':pAc+'%'}</div>
+        <div class="kpi-sub">promedio Ene–${MESES.filter(m=>!esFut(m)).at(-1)||S.mes}</div></div>
+    </div>
+    <div class="card" style="margin-bottom:14px">
+      <div class="card-hdr">
+        <div><div class="card-title">Importaciones por sucursal · ${S.mes}</div><div class="card-sub">✓ importó · ✗ no importó · click en fila = ver detalle</div></div>
+        <div style="display:flex;align-items:center;gap:8px">${donut(pctI,clrP(pctI),42)}<span style="font-size:18px;font-weight:700;color:${clrP(pctI)}">${pctI}%</span></div>
+      </div>
+      <table><thead><tr><th>Sucursal</th><th class="tc">Estado</th><th>% Avance docs</th><th class="tc">Residuos</th></tr></thead>
+      <tbody>${impRows}</tbody></table>
+      <div class="legend"><span><span class="dok">✓</span> Importó</span><span><span class="der">✗</span> No importó</span></div>
+    </div>
+    <div class="card">
+      <div class="card-hdr">
+        <div><div class="card-title">Valorización por sucursal · ${S.mes}</div><div class="card-sub">Meta · % mes · avance vs meta · acumulado · click = ver valorización</div></div>
+        <div style="display:flex;align-items:center;gap:6px">${donut(pV,clrP(pV),34)}<span style="font-size:9px;color:var(--g500)">Mes</span>${donut(pAc,clrP(pAc),34)}<span style="font-size:9px;color:var(--g500)">Acum.</span></div>
+      </div>
+      <table style="min-width:480px"><thead><tr><th>Sucursal</th><th class="tc">Meta</th><th class="tc">% ${S.mes}</th><th>Avance</th><th>Acumulado</th><th>Estado</th></tr></thead>
+      <tbody>${valRows}</tbody></table>
+    </div>`;
+}
+
+// ── CONECTAR ──────────────────────────────────────────────────
+function conectar(){
+  const url=(document.getElementById('urlInput')?.value||document.getElementById('cfgUrl').value).trim()||S.url;
+  if(!url){mostrarSetup();return;}
+  saveUrl(url);
+  document.getElementById('cfgUrl').value=url;
+  cargar(url);
+}
+
+function cargar(url){
+  document.getElementById('main').innerHTML=`<div class="loading"><div class="sp"></div><p>Cargando datos desde Google Sheets...</p></div>`;
+  fetch(url)
+    .then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json();})
+    .then(raw=>{
+      if(raw.error)throw new Error(raw.error);
+      S.data=raw; S.emps=procesar(raw);
+      if(!S.empId&&S.emps.length)S.empId=S.emps[0].id;
+      const upd=raw.updated?new Date(raw.updated).toLocaleString('es-CL'):'';
+      document.getElementById('lastUpd').textContent=upd?'Actualizado: '+upd:'';
+      renderSb(); renderMain();
+    })
+    .catch(err=>{
+      document.getElementById('main').innerHTML=`
+        <div class="setup"><h3>Error de conexión</h3>
+          <p style="color:var(--err)">${err.message}</p>
+          <p>Verifica que la URL sea correcta y que el acceso sea "Cualquier persona".</p>
+          <input class="inp" id="urlInput" placeholder="https://script.google.com/macros/s/..." value="${S.url}">
+          <button class="btn-p" onclick="conectar()">Reintentar</button>
+        </div>`;
+    });
+}
+
+function mostrarSetup(){
+  document.getElementById('main').innerHTML=`
+    <div class="setup">
+      <h3>Conecta tu Google Sheet</h3>
+      <p>El portal se alimenta de tu Google Sheet en tiempo real.</p>
+      <div class="steps">
+        <p>1. Sube <code>Recylink_Trazabilidad_GENERICO.xlsx</code> a Google Drive → <strong>Abrir con Google Sheets</strong></p>
+        <p>2. <strong>Extensiones → Apps Script</strong> → pega <code>Recylink_AppsScript_GENERICO.js</code></p>
+        <p>3. <strong>Implementar → Nueva implementación → Aplicación web</strong><br>
+           Acceso: <strong>Cualquier persona</strong></p>
+        <p>4. Copia la URL → pégala abajo</p>
+      </div>
+      <input class="inp" id="urlInput" placeholder="https://script.google.com/macros/s/..." value="${S.url}">
+      <button class="btn-p" onclick="conectar()">Conectar</button>
+    </div>`;
+}
+
+// ── ACCIONES ──────────────────────────────────────────────────
+function selSuc(id){ saveEmp(id); S.empId=id; S.global=false; S.vista='mensual'; renderSb(); renderMain(); }
+function selAE(){ S.global=true; renderSb(); renderAE(); }
+function setV(v){ S.vista=v; renderMain(); }
+function setMes(m){ saveMes(m); S.mes=m; if(S.global)renderAE(); else{renderMain();renderSb();} }
+
+// ── INIT ──────────────────────────────────────────────────────
+if(S.url){ cargar(S.url); }
+</script>
+</body>
+</html>
